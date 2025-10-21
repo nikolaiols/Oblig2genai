@@ -1,0 +1,1110 @@
+
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gitar Web Rig - Presets, EQ, Overdrive, Reverb</title>
+    <style>
+        /* PS. for å bruke appen bør du åpne den via terminal.
+         python3 -m http.server 8000 
+          http://localhost:8000/ */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        header, main, footer {
+            max-width: 600px;
+            width: 100%;
+            margin-bottom: 20px;
+            background-color: #1f1f1f;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+        h1 {
+            color: #FF9800; /* Oransje/Gull for effekter */
+        }
+        
+        h2 {
+            color: #ccc;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+            margin-top: 25px;
+        }
+        .control-group {
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+        }
+        
+        /* Spesialstyling for Preset-gruppen for layout */
+        #preset-controls {
+            display: flex;
+            flex-wrap: wrap; /* Gjenopprett wrap for bedre mobilrespons */
+            gap: 10px;
+            align-items: flex-end;
+        }
+        
+        #preset-controls select {
+            flex-grow: 1;
+            min-width: 150px;
+        }
+        
+        #preset-controls button {
+            margin: 0;
+            padding: 12px 15px;
+            flex-shrink: 0;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #ccc;
+        }
+        select, input[type="range"] {
+            width: 100%;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background-color: #3a3a3a;
+            color: #f0f0f0;
+            appearance: none;
+        }
+        
+        input[type="range"] {
+            height: 10px;
+            cursor: grab;
+            background: linear-gradient(to right, #FF9800 0%, #FF5722 100%);
+            background-clip: padding-box;
+            border: 1px solid #555;
+        }
+        button {
+            cursor: pointer;
+            padding: 12px 20px;
+            border-radius: 6px;
+            border: none;
+            background-color: #FF9800; /* Oransje knapp for Start */
+            color: #1e1e1e;
+            font-weight: bold;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button.pause-button {
+             background-color: #4CAF50; /* Grønn for Pause/Gjenoppta */
+             color: #1e1e1e;
+        }
+        button.pause-button:hover:not(:disabled) {
+             background-color: #81C784;
+        }
+        
+        button.save-button {
+            background-color: #2196F3; /* Blå for Lagre */
+        }
+        button.save-button:hover:not(:disabled) {
+            background-color: #64B5F6;
+        }
+        
+        button.details-button {
+            background-color: #673AB7; /* Lilla for Detaljer */
+        }
+        button.details-button:hover:not(:disabled) {
+            background-color: #9575CD;
+        }
+        button:hover:not(:disabled) {
+            background-color: #ffb74d;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .info-text {
+            margin-top: 15px;
+            font-style: italic;
+            color: #aaa;
+        }
+        
+        #audio-details {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #3a3a3a;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.9em;
+            line-height: 1.4;
+        }
+        .error-text {
+            color: #ff4444;
+            font-weight: bold;
+            margin-top: 10px;
+            display: none;
+        }
+        /* Nivåmåler for UI Feedback */
+        #level-meter {
+            height: 15px;
+            background-color: #3a3a3a;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 10px;
+            border: 1px solid #444;
+        }
+        #level-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #00cc00, #ffeb3b, #ff4444);
+            background-size: 300%;
+            background-position: left;
+            transition: width 0.05s linear;
+        }
+        
+        /* Modal Styling */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-content {
+            background-color: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            color: #f0f0f0;
+        }
+        
+        .modal-content h3 {
+            color: #FF9800;
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+        }
+        .modal-close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 1.5em;
+            cursor: pointer;
+            padding: 5px;
+            line-height: 1;
+        }
+        .modal-close-btn:hover {
+            color: #FF9800;
+        }
+        
+        .modal-details-container p {
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        .modal-details-container strong {
+            color: #FF9800;
+        }
+        
+        .modal-details-container ul {
+            list-style: disc;
+            margin-left: 20px;
+            padding-left: 0;
+        }
+        img {
+        width: 200px;
+        height: auto; /* Beholder proporsjoner */
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🎸 Gitar Web Rig - Presets, EQ, Overdrive, Reverb</h1>
+        <img src="https://user-gen-media-assets.s3.amazonaws.com/gemini_images/afaf44a9-c7c7-4874-9d83-9b0c136c15bc.png">
+        <p>Effektkjede aktiv: **Overdrive** (Worklet) → **EQ (Bass/Treble)** → **Reverb** (Våt/Tørr-Miks) → **Master Volum**.</p>
+    </header>
+    <main>
+        <!-- Kontroller for valg av enheter -->
+        <section id="device-setup">
+            <h2>Lyd-Innstillinger</h2>
+            <div class="control-group">
+                <label for="input-select">Velg Lyd-Inngang (Gitar):</label>
+                <select id="input-select">
+                    <option value="">Laster enheter...</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="output-select">Velg Lyd-Utgang:</label>
+                <select id="output-select">
+                    <option value="">Laster enheter...</option>
+                </select>
+            </div>
+            <button id="start-button" >Start Stabil Rig</button>
+            <button id="pause-button" class="pause-button" disabled>Pause</button>
+            <p id="status-message" class="info-text"></p>
+            <div id="audio-details" style="display: none;"></div>
+        </section>
+        
+        <!-- PRESETS SEKSJON -->
+        <section id="preset-section">
+            <h2>Presets (Band-inspirert)</h2>
+            <div class="control-group" id="preset-controls">
+                
+                <select id="preset-select">
+                    <!-- Fylles av JavaScript -->
+                </select>
+                
+                <button id="load-preset-button">Last Preset</button>
+                <button id="show-details-button" class="details-button">Vis Detaljer & Tips</button>
+            </div>
+            <div class="control-group">
+                <p class="info-text">Lastet preset: <strong id="current-preset-name">Ingen</strong></p>
+            </div>
+        </section>
+        <!-- DSP Kontroller -->
+        <section id="rig-controls" style="display: none;">
+            
+            <h2>Gain (Forvrengning)</h2>
+            
+            <!-- Drive Kontroll -->
+            <div class="control-group">
+                <label for="drive-slider">Overdrive/Gain (Worklet DSP):</label>
+                <input type="range" id="drive-slider" min="1" max="100" value="1" step="0.1">
+                <span id="drive-value">1.0</span>
+            </div>
+            <h2>Tonekontroll (EQ)</h2>
+            
+            <!-- Bass Kontroll -->
+            <div class="control-group">
+                <label for="bass-slider">Bass (Low Shelf, dB):</label>
+                <input type="range" id="bass-slider" min="-15" max="15" value="0" step="0.5">
+                <span id="bass-value">0.0 dB</span>
+            </div>
+            <!-- Treble Kontroll -->
+            <div class="control-group">
+                <label for="treble-slider">Diskant (High Shelf, dB):</label>
+                <input type="range" id="treble-slider" min="-15" max="15" value="0" step="0.5">
+                <span id="treble-value">0.0 dB</span>
+            </div>
+            <h2>Tidseffekter (Reverb & Modulasjon)</h2>
+            
+            <!-- Reverb Mix Kontroll -->
+            <div class="control-group">
+                <label for="reverb-mix-slider">Reverb (Klang - Våt/Tørr Mix):</label>
+                <input type="range" id="reverb-mix-slider" min="0" max="1" value="0" step="0.01">
+                <span id="reverb-mix-value">0%</span>
+            </div>
+            
+            <!-- Modulasjon Placeholder -->
+            <div class="control-group">
+                <label for="mod-select">Modulasjon (Kommende effekt, f.eks. Chorus):</label>
+                <select id="mod-select" disabled>
+                    <option>Ikke aktiv (Kommer snart!)</option>
+                </select>
+            </div>
+
+            <h2>Master Volum & Status</h2>
+            <!-- Master Volum -->
+            <div class="control-group">
+                <label for="gain-slider">Volum (Master Output):</label>
+                <input type="range" id="gain-slider" min="0" max="3" value="1" step="0.01">
+                <span id="gain-value">1.0</span>
+            </div>
+
+            <div id="level-meter">
+                <div id="level-bar"></div>
+            </div>
+            <p id="clip-indicator" class="error-text">KLIPPING! (Reduser Master Volum, Drive, Bass eller Diskant)</p>
+            <div class="control-group" style="margin-top: 20px;">
+                <button id="record-button">Start Opptak</button>
+                <a id="download-link" style="display: none; margin-left: 10px; color: #FF9800;">Last Ned Opptak</a>
+            </div>
+        </section>
+        
+    </main>
+    <footer>
+        <p id="security-note">ADVARSEL: Lyd-Input krever HTTPS/localhost for å fungere.</p>
+    </footer>
+    <!-- MODAL (Tekstboks) FOR PRESET DETALJER -->
+    <div id="preset-details-modal" class="modal-overlay" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="modal-close-btn" onclick="closeModal()">×</button>
+            <h2 id="modal-title" style="color: #f0f0f0;">Preset Detaljer</h2>
+            
+            <section class="modal-details-container">
+                <h3 style="margin-top: 20px;">Spesifikke Innstillinger for <span id="modal-preset-name-span"></span></h3>
+                <div id="modal-specific-details" style="white-space: pre-wrap; font-size: 0.9em;"></div>
+                <h3 style="margin-top: 30px;">Generelle Implementasjons- og Finjusteringstips</h3>
+                <div id="modal-general-tips">
+                    <p>Disse tipsene gjelder for å oppnå best mulig resultat med en digital rigg som denne:</p>
+                    <ul>
+                        <li><strong>Pickup-valg:</strong> Bridge = mer attack / bite; Neck = varmere, mer body. Velg pickup basert på presetets anbefaling.</li>
+                        <li><strong>Noise Gate & Threshold:</strong> Still threshold etter brukerens faktiske input-level. Bruk en stram gate for "chug"-toner.</li>
+                        <li><strong>Cab IR og Mic-posisjon:</strong> I en fullstendig simulator (som du vil bygge) kan du justere mic-distance og on/off-axis blend for å stramme opp bassen eller gjøre tonen luftigere.</li>
+                        <li><strong>Low Cut/High Pass:</strong> Bruk et high-pass filter ved $40-60$ Hz i høygain-presets for å unngå "mud" og bevare tightness.</li>
+                        <li><strong>Oversampling:</strong> Vurder oversampling (x2/x4) for distortion-stage for å redusere aliasing (digital grøt) ved høy gain.</li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        // 1. DATA DEFINISJON FOR PRESETS
+        // De virkelige DSP-verdiene (drive, bass, treble, reverbMix, masterGain)
+        // er forenklet for å passe til de 5 kontrollene som er implementert i denne demoen.
+        const allPresets = {
+            // METALLICA - RHYTHM
+            "Metallica - Rhythm": { 
+                drive: 75.0, // Høy gain (7.5/10)
+                bass: 6.5,   // +6.5 dB Bass
+                treble: 6.0,  // +6.0 dB Treble
+                reverbMix: 0.05, // Minimal reverb
+                masterGain: 0.6, // Redusert master pga. høy drive
+                details: `
+                    **Beskrivelse:** Tette, aggressive palm-muted riff med massiv tight low-end.
+                    **Amptype:** Modern high-gain stack (Mesa/Rectifier-stil).
+                    **Anbefalt Pickup:** Bridge humbucker (aktiv).
+                    **Finjustering:** Kutt $300-400$ Hz $1.5-3$ dB (viktig for tightness), stram gate.
+                    **EQ (i denne riggen):** Bass $6.5/10$, Mid **scooped** (simuleres ved å øke Bass/Treble), Treble $6.0/10$.
+                `
+            },
+            // METALLICA - LEAD
+            "Metallica - Lead": { 
+                drive: 60.0, // Medium-high gain (6/10)
+                bass: 4.0, 
+                treble: 7.0,  // Mer bite
+                reverbMix: 0.30, // Mer reverb for sustain
+                masterGain: 0.7, 
+                details: `
+                    **Beskrivelse:** Skarpt sustain, harmonisk bending og delays for soloer.
+                    **Amptype:** Lead Channel, med Overdrive boost for sustain.
+                    **Effekter:** Mid $+1-2$ dB rundt $800-1.2$ kHz, Delay ($380-420$ ms), Plate Reverb.
+                    **Finjustering:** Bruk lett kompressor ($3:1$) foran ampen for jevnt anslag.
+                `
+            },
+            // METALLICA - CLEAN
+            "Metallica - Clean/Intro": { 
+                drive: 2.0, // Veldig lav gain (1-2/10)
+                bass: 0.0, 
+                treble: 3.0,  // Litt shimmer
+                reverbMix: 0.25, 
+                masterGain: 1.0, 
+                details: `
+                    **Beskrivelse:** Tynn, staccato clean-lyd for introer/arpeggioer.
+                    **Amptype:** Clean Amp Channel.
+                    **Effekter:** Light Chorus (depth lav, rate $0.8-1.5$ Hz), Room Reverb.
+                    **Anbefalt Pickup:** Neck pickup eller coil-split for mykere tone.
+                `
+            },
+            // GUNS N' ROSES - RHYTHM
+            "GN'R - Slash Rhythm/Crunch": { 
+                drive: 45.0, // Medium crunch (4.5-6/10)
+                bass: 4.0, 
+                treble: 4.5,  
+                reverbMix: 0.15, // Veldig lite Spring Reverb
+                masterGain: 0.8, 
+                details: `
+                    **Beskrivelse:** Klassisk crunchy Marshall-aktig rhythm, varm midrange er kritisk.
+                    **Amptype:** British-style Plexi/Marshall crunch.
+                    **EQ:** Midt er hovedfokus (i en full EQ: Midt $7-8/10$).
+                    **Cab:** $4x12$ open-back.
+                    **Tips:** Bruk bridge pickup for bite, men la mid være hovedfokus.
+                `
+            },
+            // GUNS N' ROSES - LEAD
+            "GN'R - Slash Lead": { 
+                drive: 55.0, 
+                bass: 5.0, 
+                treble: 5.5,  
+                reverbMix: 0.25, 
+                masterGain: 0.75, 
+                details: `
+                    **Beskrivelse:** Bluesy til screaming solo med wah og sustain.
+                    **Effekter:** Wah (peak i $1-3$ kHz), Mid-boost før amp, Delay ($300-420$ ms), Plate Reverb.
+                    **Tips:** Wah + volume swells for vokal-lik phrasing.
+                `
+            },
+            // AVENGED SEVENFOLD - RHYTHM
+            "A7X - Rhythm (Tight Modern)": { 
+                drive: 80.0, // Høy gain (8/10)
+                bass: 5.0,   // Kontrollert bass
+                treble: 6.5,  
+                reverbMix: 0.05, 
+                masterGain: 0.5, 
+                details: `
+                    **Beskrivelse:** Tight, perkusiv, ekstremt kontrollert low end og high-gain clarity.
+                    **Amptype:** Tight High-Gain Preamp.
+                    **EQ (spesial):** Kutt $200-400$ Hz $2-3$ dB, slight boost $1.5-3$ kHz.
+                    **Tuning:** Ofte drop tunings. Må ha Low-cut filter ($40-60$ Hz) for å unngå mud.
+                `
+            },
+            // AVENGED SEVENFOLD - LEAD
+            "A7X - Lead (Shreddy)": { 
+                drive: 75.0, 
+                bass: 3.0, 
+                treble: 8.0, 
+                reverbMix: 0.35, // Mer våt mix for stereo spread
+                masterGain: 0.6, 
+                details: `
+                    **Beskrivelse:** Høy gain + mye sustain, delay for stereo spread.
+                    **Effekter:** Stereo Delay (ping-pong, $300-480$ ms), Plate Reverb.
+                    **Finjustering:** Preamp boost / virtuell overdrive for sustain.
+                `
+            },
+            // MÖTLEY CRÜE - RHYTHM
+            "Mötley Crüe - Glam Crunch": { 
+                drive: 50.0, // Varm, glossy crunch (4.5-6/10)
+                bass: 5.5, 
+                treble: 6.0,  
+                reverbMix: 0.18, 
+                masterGain: 0.8, 
+                details: `
+                    **Beskrivelse:** Varm, glossier Marshall/Plexi-ish crunch.
+                    **Amptype:** Preamp crunch (Marshall/Plexi-stil).
+                    **EQ:** Midt $6.5-7/10$. Bright but round tone.
+                    **Effekter:** Chorus på clean deler, Spring Reverb.
+                    **Tips:** Jobb med midrange for vokal-kompatibilitet.
+                `
+            },
+            // MÖTLEY CRÜE - CLEAN
+            "Mötley Crüe - Clean/Chorus": { 
+                drive: 1.0, 
+                bass: 3.0, 
+                treble: 5.0, 
+                reverbMix: 0.25, 
+                masterGain: 1.0, 
+                details: `
+                    **Beskrivelse:** Jangly cleans med chorus for vers og bridges.
+                    **Effekter:** Chorus (moderat, rate $\sim 0.8-1.4$ Hz), Spring Reverb.
+                    **Tips:** Bruk neck pickup for varme akkorder.
+                `
+            }
+        };
+        // ------------------------------------
+        // --- KLASSEVARIABLER OG UI-REFERANSER ---
+        let audioContext = null;
+        let sourceNode = null;
+        let channelSplitterNode = null; 
+        let analyserNode = null;
+        let workletNode = null; 
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        // DSP Noder
+        let bassFilter = null;
+        let trebleFilter = null;
+        let convolverNode = null;
+        let reverbDryGain = null;
+        let reverbWetGain = null;
+        let masterGainNode = null; 
+        // Presets lagret i minnet
+        let presets = {}; 
+        let currentPresetDetails = null;
+        // UI-elementer
+        const inputSelect = document.getElementById('input-select');
+        const outputSelect = document.getElementById('output-select');
+        const startButton = document.getElementById('start-button');
+        const pauseButton = document.getElementById('pause-button'); 
+        const recordButton = document.getElementById('record-button');
+        const downloadLink = document.getElementById('download-link');
+        const statusMessage = document.getElementById('status-message');
+        const rigControls = document.getElementById('rig-controls');
+        const currentPresetNameSpan = document.getElementById('current-preset-name');
+        
+        // Preset UI
+        const presetSelect = document.getElementById('preset-select'); 
+        const loadPresetButton = document.getElementById('load-preset-button'); 
+        const showDetailsButton = document.getElementById('show-details-button'); 
+        
+        // Slidere og verdier
+        const masterGainSlider = document.getElementById('gain-slider');
+        const masterGainValueSpan = document.getElementById('gain-value');
+        const driveSlider = document.getElementById('drive-slider');
+        const driveValueSpan = document.getElementById('drive-value');
+        const bassSlider = document.getElementById('bass-slider'); 
+        const bassValueSpan = document.getElementById('bass-value'); 
+        const trebleSlider = document.getElementById('treble-slider'); 
+        const trebleValueSpan = document.getElementById('treble-value'); 
+        const reverbMixSlider = document.getElementById('reverb-mix-slider'); 
+        const reverbMixValueSpan = document.getElementById('reverb-mix-value'); 
+        const levelBar = document.getElementById('level-bar');
+        const clipIndicator = document.getElementById('clip-indicator');
+        const securityNote = document.getElementById('security-note');
+        const audioDetailsDiv = document.getElementById('audio-details'); 
+        
+        // Modal UI
+        const modal = document.getElementById('preset-details-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalNameSpan = document.getElementById('modal-preset-name-span');
+        const modalDetails = document.getElementById('modal-specific-details');
+        // --- Hjelpefunksjon for ConvolverNode (Reverb IR) ---
+        function createImpulseResponse(durationSec, decay, sampleRate) {
+            const length = sampleRate * durationSec;
+            const array = new Float32Array(length);
+            const impulse = 0.05 / length; 
+            for (let i = 0; i < length; i++) {
+                const decayFactor = Math.pow(1 - i / length, decay);
+                array[i] = (Math.random() * 2 - 1) * impulse * decayFactor;
+            }
+            return array;
+        }
+        // --- AUDIO WORKLET KODE (Overdrive) ---
+        // Implementerer en enkel soft-clipping distortion.
+        const workletProcessorCode = `
+            class OverdriveProcessor extends AudioWorkletProcessor {
+                static get parameterDescriptors() {
+                    return [{
+                        name: 'drive', 
+                        defaultValue: 1.0,
+                        minValue: 1.0,
+                        maxValue: 100.0,
+                        automationRate: 'a-rate'
+                    }];
+                }
+                process(inputs, outputs, parameters) {
+                    const input = inputs[0];
+                    const output = outputs[0];
+                    
+                    const drive = parameters.drive;
+                    const driveValue = (drive.length > 1) ? drive[0] : drive[0]; 
+                    if (input.length > 0) {
+                        const inputChannel = input[0];
+                        const outputChannel = output[0];
+                        // Soft Clipping Distortion: tanh(g * x)
+                        const k = driveValue; 
+                        for (let i = 0; i < inputChannel.length; i++) {
+                            let x = inputChannel[i];
+                            
+                            // 1. Forsterk inngangen
+                            let amplifiedX = x * k;
+                            
+                            // 2. Soft Clipping (tangens hyperbolicus)
+                            let distortedSample = Math.tanh(amplifiedX);
+                            outputChannel[i] = distortedSample;
+                        }
+                    }
+                    
+                    return true;
+                }
+            }
+            registerProcessor('overdrive-processor', OverdriveProcessor);
+        `;
+        // ------------------------------------
+        // --- PRESET LOGIKK ---
+        /**
+         * Finner og setter standard presets, og laster inn alle presets fra allPresets.
+         */
+        function initializePresets() {
+            // Bruk den nye allPresets-dataen som standard
+            presets = allPresets;
+            
+            // Hvis det finnes en lagret versjon, legg den til (for bruk av Lagre Ny Preset funksjonaliteten)
+            const storedPresets = localStorage.getItem('guitarRigPresets');
+            if (storedPresets) {
+                // Slå sammen lagrede presets med standard presets (overstyrer om navn er like)
+                presets = { ...presets, ...JSON.parse(storedPresets) };
+            }
+            
+            updatePresetUI();
+        }
+        
+        /**
+         * Oppdaterer dropdown-menyen med presets.
+         */
+        function updatePresetUI() {
+            presetSelect.innerHTML = '';
+            for (const name in presets) {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                presetSelect.appendChild(option);
+            }
+        }
+        /**
+         * Laster den valgte preset-en og justerer DSP-innstillingene.
+         */
+        function loadPreset() {
+            const presetName = presetSelect.value;
+            const settings = presets[presetName];
+            if (!settings) {
+                statusMessage.textContent = "Feil: Kunne ikke finne den valgte preset-en.";
+                return;
+            }
+            // Lagrer detaljene for modal-visning
+            currentPresetDetails = settings.details || "Ingen spesifikke detaljer er definert for dette presetet.";
+            currentPresetNameSpan.textContent = presetName;
+
+            // 1. Oppdater UI-sliderne (VIKTIG: Setter verdiene)
+            driveSlider.value = settings.drive;
+            bassSlider.value = settings.bass;
+            trebleSlider.value = settings.treble;
+            reverbMixSlider.value = settings.reverbMix;
+            masterGainSlider.value = settings.masterGain;
+            // 2. Utløs DSP-funksjonene (VIKTIG: Justerer lyden)
+            // Sjekk for audioContext fordi DSP-nodene kun eksisterer etter startAudio()
+            if (audioContext && audioContext.state === 'running') {
+                handleDriveChange({ target: driveSlider });
+                handleBassChange({ target: bassSlider });
+                handleTrebleChange({ target: trebleSlider });
+                handleReverbMixChange({ target: reverbMixSlider });
+                handleMasterGainChange({ target: masterGainSlider });
+                
+                statusMessage.textContent = `Preset "${presetName}" er lastet og aktiv. Juster slidenere om nødvendig.`;
+            } else {
+                 // Oppdaterer bare UI hvis riggen ikke er startet enda
+                 handleDriveChange({ target: driveSlider });
+                 handleBassChange({ target: bassSlider });
+                 handleTrebleChange({ target: trebleSlider });
+                 handleReverbMixChange({ target: reverbMixSlider });
+                 handleMasterGainChange({ target: masterGainSlider });
+                 statusMessage.textContent = `Preset "${presetName}" er valgt. Klikk "Start Stabil Rig" for å aktivere lyden.`;
+            }
+            
+            // Åpne modalen automatisk når et preset lastes (som ønsket)
+            showModal(presetName, currentPresetDetails);
+        }
+        // --- MODAL LOGIKK ---
+        /**
+         * Viser modalen med detaljer for det valgte preset.
+         */
+        function showModal(name, details) {
+            modalNameSpan.textContent = name;
+            modalDetails.innerHTML = details.split('\n').map(line => `<p>${line.trim()}</p>`).join('');
+            
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden'; // Forhindrer scrolling
+        }
+        /**
+         * Skjuler modalen.
+         */
+        function closeModal(event) {
+             if (event && event.target !== modal) return; // Kun lukk hvis man klikker på overlayet
+             modal.style.display = 'none';
+             document.body.style.overflow = '';
+        }
+        
+        // --- ENHETS- OG LYDSTARTSLOGIKK ---
+        /**
+         * 1. Henter og lister alle tilgjengelige lydinngangs- og utgangsenheter.
+         */
+        async function enumerateDevices() {
+            if (!navigator.mediaDevices || !window.AudioContext) {
+                statusMessage.textContent = 'FEIL: Nettleseren støtter ikke nødvendige Web Audio APIer.';
+                return;
+            }
+            
+            if (!window.isSecureContext) {
+                 startButton.disabled = true;
+                 return; 
+            }
+            statusMessage.textContent = 'Henter enhetsliste...';
+            try {
+                // Forespør tillatelse for å få tilgang til enhetsnavn
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                stream.getTracks().forEach(track => track.stop()); 
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                
+                inputSelect.innerHTML = '';
+                outputSelect.innerHTML = '';
+                
+                let inputCount = 0;
+                devices.forEach(device => {
+                    if (device.kind === 'audioinput' && device.deviceId) {
+                        const option = document.createElement('option');
+                        option.value = device.deviceId;
+                        option.textContent = device.label || `Mikrofon/Inngang ${inputCount + 1}`;
+                        inputSelect.appendChild(option);
+                        inputCount++;
+                    } else if (device.kind === 'audiooutput' && device.deviceId) {
+                        const option = document.createElement('option');
+                        option.value = device.deviceId;
+                        option.textContent = device.label || `Utgang ${device.deviceId}`;
+                        if (device.deviceId === 'default') {
+                            option.selected = true;
+                        }
+                        outputSelect.appendChild(option);
+                    }
+                });
+                if (inputCount > 0) {
+                    startButton.disabled = false;
+                    statusMessage.textContent = 'Klar. Velg enheter og klikk Start.';
+                } else {
+                    statusMessage.textContent = 'Finner ingen lydinnganger. Sjekk tillatelser og tilkobling.';
+                }
+            } catch (error) {
+                if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+                    statusMessage.textContent = 'FEIL: Tillatelse nektet. Gi nettleseren tilgang til mikrofon/lydkort.';
+                } else {
+                    statusMessage.textContent = `FEIL ved henting av enheter: ${error.message}. Sjekk konsollen for detaljer.`;
+                }
+                console.error("Enumerate Devices Error:", error);
+            }
+        }
+        /**
+         * 2. Setter opp Web Audio-konteksten og kobler til lydstrømmen. (Worklet)
+         */
+        async function startAudio() {
+            // Hvis konteksten allerede er suspendert, prøv å gjenoppta i stedet for å starte på nytt
+            if (audioContext && audioContext.state === 'suspended') {
+                togglePause();
+                return;
+            }
+            if (audioContext && audioContext.state === 'running') return;
+            if (!window.isSecureContext) {
+                statusMessage.textContent = 'FEIL: Kan ikke starte lydbehandling. Du MÅ bruke HTTPS eller localhost.';
+                return;
+            }
+            const inputId = inputSelect.value;
+            const outputId = outputSelect.value;
+            if (!inputId) {
+                statusMessage.textContent = 'Velg en lydinngang først!';
+                return;
+            }
+            statusMessage.textContent = 'Starter WORKLET og DSP-kjeden med 44.1kHz...';
+            startButton.disabled = true;
+            try {
+                
+                const constraints = {
+                    audio: {
+                        deviceId: { exact: inputId }, 
+                        sampleRate: { ideal: 44100 }, 
+                        channelCount: { ideal: 1 }, 
+                        echoCancellation: false 
+                    },
+                    video: false
+                };
+                // A. Hent media stream (Optimalisert for lav latency)
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                const audioTrack = stream.getAudioTracks()[0];
+                const actualSettings = audioTrack.getSettings();
+
+                // B. Opprett Audio Context
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({
+                    latencyHint: 'interactive', 
+                    sampleRate: 44100 
+                });
+                
+                if (audioContext.state === 'suspended') {
+                    await audioContext.resume();
+                }
+                // C. Last inn AudioWorklet
+                const blob = new Blob([workletProcessorCode], { type: 'application/javascript' });
+                const workletUrl = URL.createObjectURL(blob);
+                await audioContext.audioWorklet.addModule(workletUrl); 
+                URL.revokeObjectURL(workletUrl); 
+                
+                // D. Sett Output Sink
+                if (audioContext.setSinkId && outputId) {
+                    await audioContext.setSinkId(outputId);
+                }
+                // E. Definer DSP-kjeden 
+                sourceNode = audioContext.createMediaStreamSource(stream);
+                channelSplitterNode = audioContext.createChannelSplitter(actualSettings.channelCount);
+                workletNode = new AudioWorkletNode(audioContext, 'overdrive-processor', { 
+                    numberOfInputs: 1, 
+                    numberOfOutputs: 1, 
+                    outputChannelCount: [1] 
+                });
+                const channelMergerNode = audioContext.createChannelMerger(2);
+                // EQ FILTER NODER (BiquadFilterNode)
+                bassFilter = audioContext.createBiquadFilter();
+                bassFilter.type = 'lowshelf'; 
+                bassFilter.frequency.setValueAtTime(150, audioContext.currentTime); 
+                
+                trebleFilter = audioContext.createBiquadFilter();
+                trebleFilter.type = 'highshelf'; 
+                trebleFilter.frequency.setValueAtTime(2500, audioContext.currentTime); 
+                // REVERB NODER (ConvolverNode)
+                convolverNode = audioContext.createConvolver();
+                const irBuffer = audioContext.createBuffer(2, audioContext.sampleRate * 2.5, audioContext.sampleRate); 
+                const irData = createImpulseResponse(2.5, 3.0, audioContext.sampleRate);
+                irBuffer.getChannelData(0).set(irData); 
+                irBuffer.getChannelData(1).set(irData); 
+                convolverNode.buffer = irBuffer;
+                
+                reverbDryGain = audioContext.createGain(); 
+                reverbWetGain = audioContext.createGain(); 
+                
+                analyserNode = audioContext.createAnalyser(); 
+                masterGainNode = audioContext.createGain();          // MASTER VOLUME
+
+                // F. Koble sammen DSP-kjeden:
+                // INPUT -> Splitter (Ch 1) -> Worklet (Overdrive) -> Merger (Stereo) 
+                sourceNode.connect(channelSplitterNode);
+                channelSplitterNode.connect(workletNode, 1, 0); 
+                workletNode.connect(channelMergerNode, 0, 0); // L
+                workletNode.connect(channelMergerNode, 0, 1); // R
+                
+                // Merger (Stereo) -> EQ-kjede
+                channelMergerNode
+                    .connect(bassFilter)
+                    .connect(trebleFilter);
+                
+                // EQ-kjede (tørt signal) splittes til TØRR og VÅT sti for Reverb
+                trebleFilter.connect(reverbDryGain); 
+                trebleFilter.connect(convolverNode); // Til Convolver (VÅT)
+                // Reverb sti: Convolver -> Wet Gain
+                convolverNode.connect(reverbWetGain);
+                
+                // Tørr og Våt blandes sammen i Master Gain-noden (eller Analyseren)
+                reverbDryGain.connect(analyserNode);
+                reverbWetGain.connect(analyserNode);
+                // Analyseren -> Master Gain -> Utgang
+                analyserNode
+                    .connect(masterGainNode)
+                    .connect(audioContext.destination);
+                // G. Last inn UI-verdier for å sette DSP (bruker samme funksjoner som loadPreset)
+                // Dette sikrer at lyden starter med de samme verdiene som er på UI-sliderne.
+                handleMasterGainChange({ target: masterGainSlider });
+                handleDriveChange({ target: driveSlider });
+                handleBassChange({ target: bassSlider });
+                handleTrebleChange({ target: trebleSlider });
+                handleReverbMixChange({ target: reverbMixSlider });
+
+                // H. Vis Debug Info
+                audioDetailsDiv.style.display = 'block';
+                audioDetailsDiv.innerHTML = `
+                    **Sample Rate (Faktisk):** ${audioContext.sampleRate} Hz<br>
+                    **Behandling:** AudioWorklet (Overdrive) + EQ/Convolver<br>
+                    **Kanal-valg:** Bruker **Kanal 1** fra lydkortet.
+                `;
+                // Start Level Meter og UI
+                startLevelMeter();
+                rigControls.style.display = 'block';
+                statusMessage.textContent = `RIGGEN ER KLAR! Overdrive, EQ og Reverb er aktive.`;
+                pauseButton.disabled = false; // Aktiver pause-knappen
+                loadPreset(); // Last valgt preset ved oppstart
+                // Sett opp MediaRecorder (for den rå strømmen)
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
+                mediaRecorder.onstop = exportRecording;
+            } catch (error) {
+                statusMessage.textContent = `FEIL ved start: ${error.name}: ${error.message}. Sjekk konsollen for detaljer.`;
+                startButton.disabled = false;
+                pauseButton.disabled = true;
+                console.error("Audio Start Error:", error);
+            } finally {
+                if (audioContext && audioContext.state === 'running') {
+                     startButton.disabled = true; 
+                } else {
+                     startButton.disabled = false;
+                }
+            }
+        }
+        // --- DSP Kontrollfunksjoner ---
+        /**
+         * Håndterer Pause/Gjenoppta ved å suspendere/gjenoppta AudioContext.
+         */
+        function togglePause() {
+            if (!audioContext) return;
+            if (audioContext.state === 'running') {
+                audioContext.suspend().then(() => {
+                    pauseButton.textContent = 'Gjenoppta';
+                    pauseButton.style.backgroundColor = '#FF9800';
+                    statusMessage.textContent = 'Audio Riggen er PAUSET. Klikk Gjenoppta for å fortsette.';
+                    // Skjul nivåmåleren når den er i dvale
+                    levelBar.style.width = '0%';
+                });
+            } else if (audioContext.state === 'suspended') {
+                audioContext.resume().then(() => {
+                    pauseButton.textContent = 'Pause';
+                    pauseButton.style.backgroundColor = '#4CAF50';
+                    statusMessage.textContent = 'Audio Riggen er GJENOPPTATT og klar!';
+                });
+            }
+        }
+        
+        /**
+         * Håndterer endringer i Master Volum.
+         */
+        function handleMasterGainChange(event) {
+            const newGain = parseFloat(event.target.value);
+            masterGainValueSpan.textContent = newGain.toFixed(2);
+            if (masterGainNode && audioContext) {
+                masterGainNode.gain.setValueAtTime(newGain, audioContext.currentTime);
+            }
+        }
+        /**
+         * Håndterer endringer i Overdrive/Drive.
+         */
+        function handleDriveChange(event) {
+            const newDrive = parseFloat(event.target.value);
+            driveValueSpan.textContent = newDrive.toFixed(1);
+            if (workletNode && audioContext) {
+                // Vi bruker A-rate parameter for å justere worklet i sanntid
+                workletNode.parameters.get('drive').setValueAtTime(newDrive, audioContext.currentTime);
+            }
+        }
+        
+        /**
+         * Håndterer endringer i Bass EQ.
+         */
+        function handleBassChange(event) {
+            const newGain = parseFloat(event.target.value);
+            bassValueSpan.textContent = newGain.toFixed(1) + ' dB';
+            if (bassFilter && audioContext) {
+                bassFilter.gain.setValueAtTime(newGain, audioContext.currentTime);
+            }
+        }
+        /**
+         * Håndterer endringer i Treble EQ.
+         */
+        function handleTrebleChange(event) {
+            const newGain = parseFloat(event.target.value);
+            trebleValueSpan.textContent = newGain.toFixed(1) + ' dB';
+            if (trebleFilter && audioContext) {
+                trebleFilter.gain.setValueAtTime(newGain, audioContext.currentTime);
+            }
+        }
+        /**
+         * Håndterer endringer i Reverb Mix (Wet/Dry).
+         */
+        function handleReverbMixChange(event) {
+            const wetMix = parseFloat(event.target.value); // 0 (dry) til 1 (wet)
+            const dryMix = 1 - wetMix;
+            
+            reverbMixValueSpan.textContent = `${(wetMix * 100).toFixed(0)}%`;
+            
+            if (reverbDryGain && reverbWetGain && audioContext) {
+                // Konverterer fra 0-1 mix til gain-verdier
+                reverbDryGain.gain.setValueAtTime(dryMix, audioContext.currentTime);
+                // Våt gain redusert til 70% for å unngå volumhopp
+                reverbWetGain.gain.setValueAtTime(wetMix * 0.7, audioContext.currentTime); 
+            }
+        }
+
+        /**
+         * 4. Starter Level Meter (AnalyserNode) for å vise input-nivåer.
+         */
+        function startLevelMeter() {
+            // Sjekk om analyseren er initialisert før vi starter
+            if (!analyserNode) return;
+            
+            analyserNode.fftSize = 2048;
+            const bufferLength = analyserNode.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            
+            const updateMeter = () => {
+                // Stopper oppdateringen hvis AudioContext er suspendert
+                if (!audioContext || audioContext.state !== 'running') {
+                    // Sjekker om det fortsatt skal kjøre når det gjenopptas
+                    requestAnimationFrame(updateMeter); 
+                    return;
+                }
+                analyserNode.getByteTimeDomainData(dataArray);
+                let maxAmplitude = 0;
+                const center = 128;
+                for (let i = 0; i < bufferLength; i++) {
+                    const amplitude = Math.abs(dataArray[i] - center);
+                    if (amplitude > maxAmplitude) {
+                        maxAmplitude = amplitude;
+                    }
+                }
+                
+                const normalizedLevel = maxAmplitude / 128; 
+                
+                const safeMax = 0.95; 
+                const visualLevel = Math.min(1, normalizedLevel / safeMax);
+                
+                levelBar.style.width = `${visualLevel * 100}%`;
+                
+                const clipThreshold = 125; 
+                if (maxAmplitude > clipThreshold) {
+                    clipIndicator.style.display = 'block';
+                    levelBar.style.backgroundPosition = 'right';
+                } else {
+                    clipIndicator.style.display = 'none';
+                    levelBar.style.backgroundPosition = 'left';
+                }
+                requestAnimationFrame(updateMeter);
+            };
+            updateMeter();
+        }
+        /**
+         * 5. Håndterer Opptak/Stopp.
+         */
+        function toggleRecording() {
+            if (!mediaRecorder) {
+                statusMessage.textContent = 'Kan ikke starte opptak: Audio Riggen er ikke aktiv.';
+                return;
+            }
+            
+            // Hvis AudioContext er pauset, kan vi ikke ta opp (strømmen fryses)
+            if (audioContext && audioContext.state === 'suspended') {
+                 statusMessage.textContent = 'Kan ikke ta opp mens riggen er PAUSET. Klikk Gjenoppta først.';
+                 return;
+            }
+            if (!isRecording) {
+                audioChunks = [];
+                mediaRecorder.start();
+                isRecording = true;
+                recordButton.textContent = 'Stopp Opptak (Oppt...🔴)';
+                recordButton.style.backgroundColor = '#ff4444';
+                downloadLink.style.display = 'none';
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                recordButton.textContent = 'Start Opptak';
+                recordButton.style.backgroundColor = '#FF9800'; 
+            }
+        }
+        /**
+         * 6. Eksporterer og tilbyr nedlasting av lydfilen.
+         */
+        function exportRecording() {
+            const audioBlob = new Blob(audioChunks, { 'type' : 'audio/webm' }); 
+            const audioUrl = URL.createObjectURL(audioBlob);
+            downloadLink.href = audioUrl;
+            downloadLink.download = `gitar_opptak_${Date.now()}.webm`;
+            downloadLink.textContent = 'Last Ned Opptak (.webm)';
+            downloadLink.style.display = 'inline-block';
+        }
+
+        // --- Event Listeners ---
+        startButton.addEventListener('click', startAudio);
+        pauseButton.addEventListener('click', togglePause); 
+        recordButton.addEventListener('click', toggleRecording);
+        
+        // Preset Event Listeners
+        loadPresetButton.addEventListener('click', loadPreset); 
+        // Bruk Show Details for å vise modalen manuelt
+        showDetailsButton.addEventListener('click', () => {
+            if (currentPresetNameSpan.textContent !== 'Ingen') {
+                showModal(currentPresetNameSpan.textContent, currentPresetDetails);
+            } else {
+                statusMessage.textContent = 'Velg et preset fra listen først.';
+            }
+        });
+        
+        // DSP Event Listeners
+        masterGainSlider.addEventListener('input', handleMasterGainChange);
+        driveSlider.addEventListener('input', handleDriveChange); 
+        bassSlider.addEventListener('input', handleBassChange); 
+        trebleSlider.addEventListener('input', handleTrebleChange); 
+        reverbMixSlider.addEventListener('input', handleReverbMixChange); 
+        
+        // Start prosessen med å hente enhetslisten og initialisere presets
+        document.addEventListener('DOMContentLoaded', () => {
+             initializePresets(); 
+             enumerateDevices();
+        });
+        
+    </script>
+</body>
+</html>
